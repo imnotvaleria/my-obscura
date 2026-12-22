@@ -318,6 +318,11 @@ impl StealthHttpClient {
             }
         }
 
+        // separate from `tls_options`, so the emulated fingerprint is kept
+        if crate::client::env_ignores_cert_errors() {
+            builder = builder.tls_cert_verification(false);
+        }
+
         if let Some(proxy) = proxy {
             builder = builder.proxy(proxy);
         }

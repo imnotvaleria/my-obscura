@@ -75,6 +75,12 @@ struct Args {
     #[arg(long, global = true)]
     allow_private_network: bool,
 
+    /// Accept invalid TLS certificates (self-signed, expired, wrong host).
+    /// Allows man-in-the-middle attacks on every connection, so use it only
+    /// for testing. Equivalent to `OBSCURA_IGNORE_CERT_ERRORS=1`.
+    #[arg(long, global = true)]
+    ignore_certificate_errors: bool,
+
     /// Pass raw flags to V8, in the same form V8/Chromium/Node accept
     /// (e.g. `"--max-old-space-size=4096 --max-semi-space-size=64 --expose-gc"`).
     /// Applied once at startup before any isolate is created.
@@ -701,6 +707,14 @@ async fn run_cli() -> anyhow::Result<()> {
         // threaded at this point.
         unsafe {
             std::env::set_var("OBSCURA_ALLOW_PRIVATE_NETWORK", "1");
+        }
+    }
+
+    if args.ignore_certificate_errors {
+        tracing::warn!("TLS certificate verification is disabled");
+        // SAFETY: same as above, set before any client or worker exists
+        unsafe {
+            std::env::set_var("OBSCURA_IGNORE_CERT_ERRORS", "1");
         }
     }
 

@@ -34,6 +34,14 @@ fn configured_root_paths() -> Vec<std::path::PathBuf> {
     paths
 }
 
+/// Whether TLS certificate errors are ignored (`--ignore-certificate-errors`
+/// or `OBSCURA_IGNORE_CERT_ERRORS=1`). Off by default
+pub fn env_ignores_cert_errors() -> bool {
+    std::env::var("OBSCURA_IGNORE_CERT_ERRORS")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false)
+}
+
 fn configured_root_certificates() -> &'static [reqwest::Certificate] {
     static ROOTS: OnceLock<Vec<reqwest::Certificate>> = OnceLock::new();
 
@@ -1276,7 +1284,7 @@ impl ObscuraHttpClient {
             let mut builder = Client::builder()
                 .redirect(Policy::none())
                 .timeout(self.timeout)
-                .danger_accept_invalid_certs(false)
+                .danger_accept_invalid_certs(env_ignores_cert_errors())
                 // Read a folded header line (obs-fold) as browsers do instead of
                 // failing the response.
                 .http1_allow_obsolete_multiline_headers_in_responses(true)
