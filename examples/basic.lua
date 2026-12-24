@@ -1,0 +1,11 @@
+cdp.on("Runtime.consoleAPICalled", function(params)
+  print("console:", params.args[1].value)
+end)
+
+local page = cdp.new_page()
+page:send("Runtime.enable")
+page:navigate(arg[1] or "https://example.com")
+print(page:eval("document.title"))
+page:eval("console.log('hello')")
+cdp.poll(0.2)
+page:close()

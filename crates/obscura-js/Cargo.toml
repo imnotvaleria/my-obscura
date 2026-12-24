@@ -37,6 +37,8 @@ tracing = { workspace = true }
 thiserror = { workspace = true }
 anyhow = { workspace = true }
 reqwest = { workspace = true }
+tokio-tungstenite = { workspace = true }
+futures-util = { version = "0.3", features = ["sink"] }
 html5ever = { workspace = true }
 deno_error = "0.7"
 base64 = { workspace = true }

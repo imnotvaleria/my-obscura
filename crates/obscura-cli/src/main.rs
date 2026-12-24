@@ -1,5 +1,6 @@
 mod batch;
 mod identity;
+mod lua;
 #[cfg(feature = "webdriver")]
 mod webdriver;
 
@@ -75,6 +76,12 @@ struct Args {
     #[arg(long, global = true)]
     allow_private_network: bool,
 
+    /// Let page scripts pass `headers` and `proxy` to `new WebSocket()`.
+    /// Any page you load can then use them. Equivalent to
+    /// `OBSCURA_WS_OPTIONS=1`.
+    #[arg(long, global = true)]
+    allow_websocket_options: bool,
+
     /// Accept invalid TLS certificates (self-signed, expired, wrong host).
     /// Allows man-in-the-middle attacks on every connection, so use it only
     /// for testing. Equivalent to `OBSCURA_IGNORE_CERT_ERRORS=1`.
@@ -90,6 +97,18 @@ struct Args {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Drive CDP from a Lua script, in-process, without opening a port.
+    Lua {
+        script: std::path::PathBuf,
+
+        /// Allow file:// navigation.
+        #[arg(long)]
+        allow_file_access: bool,
+
+        /// Arguments passed to the script as `arg`.
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        script_args: Vec<String>,
+    },
     #[cfg(feature = "webdriver")]
     /// Start a loopback W3C WebDriver Classic endpoint (one session).
     Webdriver {
@@ -718,6 +737,13 @@ async fn run_cli() -> anyhow::Result<()> {
         }
     }
 
+    if args.allow_websocket_options {
+        // SAFETY: same as above, set before any runtime exists
+        unsafe {
+            std::env::set_var("OBSCURA_WS_OPTIONS", "1");
+        }
+    }
+
     let global_proxy = args.proxy.clone();
     let global_user_agent = args.user_agent.clone();
     let global_storage_dir = args.storage_dir.clone();
@@ -732,6 +758,21 @@ async fn run_cli() -> anyhow::Result<()> {
     };
 
     match args.command {
+        Some(Command::Lua { script, allow_file_access, script_args }) => {
+            validate_optional_proxy(global_proxy.as_deref())?;
+            let options = obscura_cdp::server::embedded::Options {
+                proxy: global_proxy,
+                stealth,
+                user_agent: global_user_agent,
+                storage_dir: global_storage_dir,
+                allow_private_network: args.allow_private_network,
+                allow_file_access,
+                platform: stealth_platform,
+            };
+            // the script blocks, keep it off the async thread
+            tokio::task::spawn_blocking(move || lua::run(&script, &script_args, options))
+                .await??;
+        }
         #[cfg(feature = "webdriver")]
         Some(Command::Webdriver { port }) => {
             validate_optional_proxy(global_proxy.as_deref())?;

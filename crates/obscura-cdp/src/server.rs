@@ -256,6 +256,8 @@ fn refuse_control_connection(mut stream: std::net::TcpStream, refusal: ControlRe
 }
 use crate::types::CdpRequest;
 
+pub mod embedded;
+
 struct CdpMessage {
     text: String,
     reply_tx: mpsc::UnboundedSender<String>,
