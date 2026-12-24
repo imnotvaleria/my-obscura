@@ -684,7 +684,7 @@ impl Default for CallbackRegistry {
     }
 }
 
-pub use obscura_ssrf::{env_allows_private_network, is_forbidden_ip};
+pub use obscura_ssrf::{env_allows_private_network, host_override, is_forbidden_ip, set_host_override};
 
 /// DNS resolver that performs the lookup and then rejects the whole request if
 /// ANY resolved address is in the SSRF deny-set. This closes the DNS-rebinding
@@ -711,6 +711,11 @@ impl Resolve for SsrfGuardResolver {
     fn resolve(&self, name: Name) -> Resolving {
         let allow = self.allow_private || env_allows_private_network();
         let host = name.as_str().to_string();
+        if let Some(ip) = host_override(&host) {
+            // Port 0 is replaced by the port from the URL.
+            let iter: Addrs = Box::new(std::iter::once(SocketAddr::new(ip, 0)));
+            return Box::pin(async move { Ok(iter) });
+        }
         Box::pin(async move {
             let addrs: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), 0))
                 .await

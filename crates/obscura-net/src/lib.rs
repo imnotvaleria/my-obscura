@@ -14,7 +14,7 @@ pub use client::{
     env_allows_private_network, env_ignores_cert_errors, is_forbidden_ip, reqwest_proxy, validate_proxy_url,
     CallbackRegistry, ObscuraHttpClient, ObscuraNetError, RequestCallback, RequestCredentials,
     RequestInfo, RequestMode, ResourceRequest, ResourceType, Response, ResponseCallback,
-    SsrfGuardResolver,
+    SsrfGuardResolver, host_override, set_host_override,
 };
 pub use cookies::{
     canonical_domain, default_cookie_path, same_site, CookieInfo, CookieJar, SameSiteContext,

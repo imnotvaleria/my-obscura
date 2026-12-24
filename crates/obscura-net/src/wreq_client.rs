@@ -43,6 +43,10 @@ impl wreq::dns::Resolve for SsrfGuardResolver {
     fn resolve(&self, name: wreq::dns::Name) -> wreq::dns::Resolving {
         let allow = self.allow_private || env_allows_private_network();
         let host = name.as_str().to_string();
+        if let Some(ip) = crate::client::host_override(&host) {
+            let iter: wreq::dns::Addrs = Box::new(std::iter::once(std::net::SocketAddr::new(ip, 0)));
+            return Box::pin(async move { Ok(iter) });
+        }
         Box::pin(async move {
             let addrs: Vec<std::net::SocketAddr> = tokio::net::lookup_host((host.as_str(), 0))
                 .await

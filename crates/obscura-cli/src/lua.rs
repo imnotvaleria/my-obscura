@@ -225,6 +225,25 @@ fn install(lua: &Lua, client: Rc<Client>) -> mlua::Result<()> {
     )?;
 
     cdp.set(
+        "set_host",
+        lua.create_function(|_, (host, ip): (String, Option<String>)| {
+            // same normalisation as URL parsing (lowercase, punycode)
+            let name = match url::Host::parse(&host) {
+                Ok(url::Host::Domain(name)) => name,
+                _ => return Err(mlua::Error::runtime(format!("invalid host name: {host}"))),
+            };
+            let ip = ip
+                .map(|ip| {
+                    ip.parse::<std::net::IpAddr>()
+                        .map_err(|_| mlua::Error::runtime(format!("invalid IP address: {ip}")))
+                })
+                .transpose()?;
+            obscura_net::set_host_override(&name, ip);
+            Ok(())
+        })?,
+    )?;
+
+    cdp.set(
         "array",
         lua.create_function(|lua, table: Option<Table>| {
             let table = match table {

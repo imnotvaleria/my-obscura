@@ -7,7 +7,34 @@
 //! images and fonts) both enforce the same deny-set from here, so the checks
 //! can never disagree.
 
+use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr};
+use std::sync::{LazyLock, RwLock};
+
+static HOST_OVERRIDES: LazyLock<RwLock<HashMap<String, IpAddr>>> = LazyLock::new(Default::default);
+
+fn host_key(host: &str) -> String {
+    host.trim_end_matches('.').to_ascii_lowercase()
+}
+
+/// Pin `host` to `ip` for every transport in this process, or remove the pin
+/// with `None`. Matching is exact: subdomains need their own entry.
+///
+/// A pinned address is chosen by the operator, not by DNS, so resolvers skip
+/// the SSRF deny-set for it.
+pub fn set_host_override(host: &str, ip: Option<IpAddr>) {
+    let mut map = HOST_OVERRIDES.write().unwrap_or_else(|e| e.into_inner());
+    match ip {
+        Some(ip) => map.insert(host_key(host), ip),
+        None => map.remove(&host_key(host)),
+    };
+}
+
+/// The address `host` is pinned to, if any.
+pub fn host_override(host: &str) -> Option<IpAddr> {
+    let map = HOST_OVERRIDES.read().unwrap_or_else(|e| e.into_inner());
+    map.get(&host_key(host)).copied()
+}
 
 /// Process-wide opt-in via env var. Older flow that issue #4 introduced. The
 /// new `--allow-private-network` CLI flag (issue #33) sets a per-client field
@@ -135,5 +162,20 @@ pub fn is_forbidden_ip(ip: IpAddr) -> bool {
                 || (s[0] == 0x2001 && s[1] == 0x0db8)
                 || (s[0] == 0x3fff && s[1] & 0xf000 == 0)
         }
+    }
+}
+
+#[cfg(test)]
+mod host_override_tests {
+    use super::*;
+
+    #[test]
+    fn set_match_and_remove() {
+        let ip: IpAddr = "127.0.0.1".parse().unwrap();
+        set_host_override("Pinned.test.", Some(ip));
+        assert_eq!(host_override("pinned.test"), Some(ip));
+        assert_eq!(host_override("sub.pinned.test"), None);
+        set_host_override("pinned.test", None);
+        assert_eq!(host_override("pinned.test"), None);
     }
 }

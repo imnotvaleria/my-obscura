@@ -8821,6 +8821,11 @@ struct SsrfGuardResolver;
 impl ureq::Resolver for SsrfGuardResolver {
     fn resolve(&self, netloc: &str) -> std::io::Result<Vec<std::net::SocketAddr>> {
         use std::net::ToSocketAddrs;
+        if let Some((host, port)) = netloc.rsplit_once(':') {
+            if let (Some(ip), Ok(port)) = (obscura_ssrf::host_override(host), port.parse()) {
+                return Ok(vec![std::net::SocketAddr::new(ip, port)]);
+            }
+        }
         let addrs: Vec<std::net::SocketAddr> = netloc.to_socket_addrs()?.collect();
         if !obscura_ssrf::env_allows_private_network() {
             if let Some(bad) = addrs

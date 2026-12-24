@@ -10,9 +10,23 @@
 | `cdp.poll(seconds)` | process events |
 | `cdp.discard(method, session?)` | drop queued events |
 | `cdp.array(t?)` | mark a table as a JSON array, needed when empty |
+| `cdp.set_host(host, ip?)` | resolve `host` to `ip`; `nil` removes it |
 | `cdp.new_page(url?)` | page with `send`, `navigate`, `eval`, `close` |
 
 Timeouts are in seconds, 60 by default. See `examples/basic.lua`.
+
+## Custom DNS
+
+```lua
+cdp.set_host("example.com", "127.0.0.1")
+local page = cdp.new_page("http://example.com:8000/")
+```
+
+The URL, `Host` header, TLS SNI and certificate check still use `example.com`.
+Matching is exact, so subdomains need their own entry. Private and loopback
+addresses are allowed for pinned hosts. Set it before the first request, since
+open connections are reused. Requests sent through a proxy are resolved by the
+proxy and ignore it.
 
 # WebSocket headers and proxy
 
